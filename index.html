@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Generador de Comprobantes</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -338,18 +337,110 @@
             color: #999;
         }
 
+        /* Impresión: solo se imprime el comprobante marcado con .imprimiendo */
         @media print {
-            body {
-                background: white;
-                padding: 0;
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
             }
-            .panel {
-                box-shadow: none;
+
+            html, body {
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            /* Oculta todo por defecto */
+            body * {
+                visibility: hidden;
+            }
+
+            /* Muestra únicamente el comprobante marcado y su contenido */
+            .comprobante.imprimiendo,
+            .comprobante.imprimiendo * {
+                visibility: visible;
+            }
+
+            .comprobante.imprimiendo {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                margin: 0;
+                border: 2px solid #2c3e50 !important;
+                box-shadow: none !important;
                 page-break-inside: avoid;
+                break-inside: avoid;
             }
-            .comprobante-actions {
-                display: none;
+
+            .comprobante.imprimiendo .comprobante-actions {
+                display: none !important;
             }
+
+            /* Fuerza los colores de fondo en la impresión */
+            .comprobante.imprimiendo .section-box,
+            .comprobante.imprimiendo .pago-box,
+            .comprobante.imprimiendo .progress-bar,
+            .comprobante.imprimiendo .progress-fill {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+
+        .historial {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .historial th {
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 2px solid #2c3e50;
+            color: #2c3e50;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        .historial td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #ecf0f1;
+            color: #34495e;
+            white-space: nowrap;
+        }
+
+        .historial tr:last-child td {
+            border-bottom: none;
+        }
+
+        .historial .num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .historial .monto {
+            font-weight: bold;
+            color: #27ae60;
+        }
+
+        .historial tfoot td {
+            border-top: 2px solid #bdc3c7;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .historial-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .btn-mini {
+            padding: 5px 10px;
+            font-size: 11px;
+            background: #3498db;
+            color: white;
         }
 
         .btn-group {
@@ -485,14 +576,26 @@
 
         <!-- Nueva Cuota -->
         <div class="panel">
-            <h3>Nueva Cuota</h3>
-            <div class="btn-group">
+            <h3>Registrar Nueva Cuota</h3>
+            <div class="grid-2" style="margin-bottom: 12px;">
                 <div class="form-group">
                     <label>Importe USD</label>
-                    <input type="number" id="importe" placeholder="500" step="0.01" class="input-large">
+                    <input type="number" id="importe" placeholder="500" step="0.01" inputmode="decimal" class="input-large">
                 </div>
-                <button class="btn-primary" onclick="guardarCuota()">Generar Cuota</button>
+                <div class="form-group">
+                    <label>Fecha</label>
+                    <input type="date" id="fechaCuota">
+                </div>
+                <div class="form-group">
+                    <label>Medio de pago</label>
+                    <input type="text" id="medioPago" placeholder="Efectivo">
+                </div>
+                <div class="form-group">
+                    <label>Nota (opcional)</label>
+                    <input type="text" id="notaCuota" placeholder="Observaciones">
+                </div>
             </div>
+            <button class="btn-primary" style="width: 100%;" onclick="guardarCuota()">Generar Cuota</button>
         </div>
 
         <!-- Resumen -->
@@ -511,9 +614,30 @@
             </div>
         </div>
 
+        <!-- Historial -->
+        <div class="panel">
+            <h3>Historial de Cuotas (<span id="contadorCuotas">0</span>)</h3>
+            <div class="historial-scroll">
+                <table class="historial">
+                    <thead>
+                        <tr>
+                            <th>N.º</th>
+                            <th>Fecha</th>
+                            <th>Medio</th>
+                            <th class="num">Importe</th>
+                            <th class="num">Saldo</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="historialBody"></tbody>
+                    <tfoot id="historialFoot"></tfoot>
+                </table>
+            </div>
+        </div>
+
         <!-- Comprobantes -->
         <div class="panel">
-            <h3>Cuotas Registradas (<span id="contadorCuotas">0</span>)</h3>
+            <h3>Comprobantes</h3>
             <div id="comprobantes"></div>
         </div>
     </div>
@@ -633,25 +757,49 @@
             return valor.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
+        function esc(texto) {
+            return String(texto).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[c]);
+        }
+
         function guardarCuota() {
             const importe = parseFloat(document.getElementById('importe').value);
-            
+
             if (!importe || importe <= 0) {
                 alert('Ingresá un importe válido');
                 return;
             }
 
             const cuotas = cargarCuotas();
+            const yaPagado = cuotas.reduce((s, c) => s + c.monto, 0);
+
+            if (importe > DEUDA_ORIGINAL - yaPagado) {
+                const saldo = formatearMoneda(DEUDA_ORIGINAL - yaPagado);
+                if (!confirm(`El importe supera el saldo restante (USD ${saldo}). ¿Registrarlo igual?`)) {
+                    return;
+                }
+            }
+
+            const inputFecha = document.getElementById('fechaCuota').value;
+            const fecha = inputFecha
+                ? new Date(inputFecha + 'T12:00:00').toLocaleDateString('es-AR')
+                : new Date().toLocaleDateString('es-AR');
+
             const nuevaCuota = {
                 numero: cuotas.length + 1,
-                fecha: new Date().toLocaleDateString('es-AR'),
+                fecha: fecha,
                 monto: importe,
+                medio: document.getElementById('medioPago').value.trim() || 'Efectivo',
+                nota: document.getElementById('notaCuota').value.trim(),
                 timestamp: new Date().getTime(),
             };
 
             cuotas.push(nuevaCuota);
             guardarCuotas(cuotas);
             document.getElementById('importe').value = '';
+            document.getElementById('fechaCuota').value = '';
+            document.getElementById('notaCuota').value = '';
             renderizarComprobantes();
         }
 
@@ -668,15 +816,62 @@
 
         function descargarPDF(numeroCuota) {
             const elemento = document.getElementById(`comprobante-${numeroCuota}`);
-            const options = {
-                margin: 10,
-                filename: `comprobante_cuota_${numeroCuota}.pdf`,
-                image: { type: 'png', quality: 0.98 },
-                html2canvas: { scale: 2 },
-                jsPDF: { orientation: 'p', unit: 'mm', format: 'a4' }
+            if (!elemento) return;
+
+            // El nombre del archivo sugerido sale del title del documento
+            const tituloOriginal = document.title;
+            document.title = `comprobante_cuota_${String(numeroCuota).padStart(4, '0')}`;
+
+            elemento.classList.add('imprimiendo');
+
+            const limpiar = () => {
+                elemento.classList.remove('imprimiendo');
+                document.title = tituloOriginal;
             };
 
-            html2pdf().set(options).from(elemento).save();
+            window.addEventListener('afterprint', limpiar, { once: true });
+
+            // Fallback por si afterprint no dispara (algunos navegadores móviles)
+            setTimeout(limpiar, 3000);
+
+            window.print();
+        }
+
+        function renderizarHistorial(cuotas) {
+            const body = document.getElementById('historialBody');
+            const foot = document.getElementById('historialFoot');
+
+            if (cuotas.length === 0) {
+                body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;padding:20px;">Todavía no registraste cuotas</td></tr>';
+                foot.innerHTML = '';
+                return;
+            }
+
+            let acumulado = 0;
+            body.innerHTML = cuotas.map((c, idx) => {
+                acumulado += c.monto;
+                const saldo = DEUDA_ORIGINAL - acumulado;
+                return `
+                    <tr>
+                        <td>${String(c.numero).padStart(4, '0')}</td>
+                        <td>${esc(c.fecha)}</td>
+                        <td>${esc(c.medio || 'Efectivo')}</td>
+                        <td class="num monto">${formatearMoneda(c.monto)}</td>
+                        <td class="num">${formatearMoneda(saldo)}</td>
+                        <td><button class="btn-mini" onclick="descargarPDF(${c.numero})">PDF</button></td>
+                    </tr>
+                    ${c.nota ? `<tr><td></td><td colspan="5" style="font-size:11px;color:#7f8c8d;padding-top:0;">${esc(c.nota)}</td></tr>` : ''}
+                `;
+            }).join('');
+
+            foot.innerHTML = `
+                <tr>
+                    <td colspan="3">Total pagado</td>
+                    <td class="num">${formatearMoneda(acumulado)}</td>
+                    <td class="num">${formatearMoneda(DEUDA_ORIGINAL - acumulado)}</td>
+                    <td></td>
+                </tr>
+            `;
         }
 
         function renderizarComprobantes() {
@@ -684,6 +879,7 @@
             const container = document.getElementById('comprobantes');
 
             document.getElementById('contadorCuotas').textContent = cuotas.length;
+            renderizarHistorial(cuotas);
 
             if (cuotas.length === 0) {
                 container.innerHTML = '<div class="empty-state">No hay cuotas registradas aún</div>';
@@ -691,13 +887,16 @@
                 return;
             }
 
-            const totalPagado = cuotas.reduce((sum, c) => sum + c.monto, 0);
-            const saldoRestante = DEUDA_ORIGINAL - totalPagado;
-            const porcentaje = ((totalPagado / DEUDA_ORIGINAL) * 100).toFixed(2);
-
             let html = '';
+            let acumulado = 0;
 
             cuotas.forEach((cuota, idx) => {
+                // Estado de la deuda al momento de esta cuota, no el actual
+                acumulado += cuota.monto;
+                const totalPagado = acumulado;
+                const saldoRestante = DEUDA_ORIGINAL - acumulado;
+                const porcentaje = ((acumulado / DEUDA_ORIGINAL) * 100).toFixed(2);
+
                 html += `
                     <div id="comprobante-${cuota.numero}" class="comprobante">
                         <div class="comprobante-header">
@@ -764,7 +963,7 @@
                         <div class="pago-box">
                             <div class="section-title">Pago Recibido en Esta Cuota</div>
                             <div class="pago-amount">USD ${formatearMoneda(cuota.monto)}</div>
-                            <div class="pago-method">Efectivo</div>
+                            <div class="pago-method">${esc(cuota.medio || 'Efectivo')}${cuota.nota ? ' · ' + esc(cuota.nota) : ''}</div>
                         </div>
 
                         <div class="comprobante-actions">
