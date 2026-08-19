@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Comprobantes</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .panel h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+        }
+
+        input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .input-large {
+            padding: 10px;
+            border: 2px solid #3498db;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #229954;
+        }
+
+        .btn-info {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: #2980b9;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-group > div {
+            flex: 1;
+        }
+
+        .stat-box {
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .stat-primary {
+            background: #e8f4f8;
+            border-left-color: #3498db;
+            color: #2c3e50;
+        }
+
+        .stat-success {
+            background: #e8f8f0;
+            border-left-color: #27ae60;
+            color: #27ae60;
+        }
+
+        .stat-warning {
+            background: #fff3cd;
+            border-left-color: #f39c12;
+            color: #d68910;
+        }
+
+        .comprobante {
+            background: white;
+            padding: 30px;
+            border: 2px solid #2c3e50;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .comprobante-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #2c3e50;
+        }
+
+        .comprobante-title {
+            font-size: 22px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .comprobante-subtitle {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-top: 3px;
+        }
+
+        .comprobante-number {
+            text-align: right;
+        }
+
+        .comprobante-number-value {
+            font-size: 14px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .comprobante-date {
+            font-size: 13px;
+            color: #555;
+            margin-top: 5px;
+        }
+
+        .comprobante-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .info-column {
+            flex: 1;
+        }
+
+        .info-title {
+            font-size: 11px;
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-text {
+            font-size: 13px;
+            color: #2c3e50;
+            margin-bottom: 2px;
+        }
+
+        .info-subtext {
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+
+        .section-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3498db;
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: bold;
+            color: #2c3e50;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            letter-spacing: 1px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+            padding-bottom: 8px;
+        }
+
+        .row-label {
+            color: #34495e;
+        }
+
+        .row-value {
+            color: #2c3e50;
+            font-weight: bold;
+        }
+
+        .row-total {
+            border-top: 2px solid #bdc3c7;
+            padding-top: 8px;
+            margin-top: 2px;
+            font-weight: bold;
+        }
+
+        .progress-bar {
+            background: #ecf0f1;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-fill {
+            background: #27ae60;
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        .pago-box {
+            text-align: center;
+            padding: 15px;
+            background: #f0f8ff;
+            border-radius: 4px;
+            border-top: 1px solid #ecf0f1;
+        }
+
+        .pago-amount {
+            font-size: 24px;
+            font-weight: bold;
+            color: #27ae60;
+            margin: 8px 0;
+        }
+
+        .pago-method {
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+
+        .comprobante-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .comprobante-actions button {
+            flex: 1;
+            padding: 10px 15px;
+        }
+
+        .empty-state {
+            background: #f0f0f0;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            color: #999;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .panel {
+                box-shadow: none;
+                page-break-inside: avoid;
+            }
+            .comprobante-actions {
+                display: none;
+            }
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .btn-group .form-group {
+            flex: 1;
+        }
+
+        @media (max-width: 640px) {
+            body {
+                padding: 10px;
+            }
+
+            h1 {
+                font-size: 20px;
+            }
+
+            .panel {
+                padding: 15px;
+            }
+
+            .grid-2,
+            .grid-3 {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            .btn-group {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .btn-group button {
+                width: 100%;
+            }
+
+            .comprobante {
+                padding: 18px;
+            }
+
+            .comprobante-header {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .comprobante-number {
+                text-align: left;
+            }
+
+            .comprobante-info {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .info-column:last-child {
+                text-align: left !important;
+            }
+
+            .comprobante-title {
+                font-size: 18px;
+            }
+
+            .row {
+                font-size: 12px;
+            }
+
+            .pago-amount {
+                font-size: 20px;
+            }
+
+            .comprobante-actions {
+                flex-direction: column;
+            }
+
+            input {
+                font-size: 16px; /* evita zoom automático en iOS */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Generador de Comprobantes de Pago</h1>
+
+        <!-- Configuración -->
+        <div class="panel">
+            <h3>Datos del Vehículo y Pagadores</h3>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Vehículo</label>
+                    <input type="text" id="vehiculo" placeholder="Marca, modelo y versión">
+                </div>
+                <div class="form-group">
+                    <label>Patente</label>
+                    <input type="text" id="patente" placeholder="AA 000 BB">
+                </div>
+            </div>
+
+            <div style="margin-top: 18px; padding-top: 15px; border-top: 1px solid #ecf0f1;">
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Pagador 1</label>
+                        <input type="text" id="comprador1" placeholder="Nombre y apellido">
+                    </div>
+                    <div class="form-group">
+                        <label>DNI 1</label>
+                        <input type="text" id="dni1" placeholder="00.000.000">
+                    </div>
+                </div>
+
+                <div id="pagador2Wrapper" style="display: none; margin-top: 15px;">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Pagador 2</label>
+                            <input type="text" id="comprador2" placeholder="Nombre y apellido">
+                        </div>
+                        <div class="form-group">
+                            <label>DNI 2</label>
+                            <input type="text" id="dni2" placeholder="00.000.000">
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 15px;">
+                    <button type="button" id="btnPagador" class="btn-info" onclick="togglePagador2()">+ Agregar pagador</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nueva Cuota -->
+        <div class="panel">
+            <h3>Nueva Cuota</h3>
+            <div class="btn-group">
+                <div class="form-group">
+                    <label>Importe USD</label>
+                    <input type="number" id="importe" placeholder="500" step="0.01" class="input-large">
+                </div>
+                <button class="btn-primary" onclick="guardarCuota()">Generar Cuota</button>
+            </div>
+        </div>
+
+        <!-- Resumen -->
+        <div class="grid-3">
+            <div class="stat-box stat-primary">
+                <div class="stat-label">Deuda Original</div>
+                <div class="stat-value" id="deudaOriginal">USD 15,000.00</div>
+            </div>
+            <div class="stat-box stat-success">
+                <div class="stat-label">Total Pagado</div>
+                <div class="stat-value" id="totalPagado">USD 0.00</div>
+            </div>
+            <div class="stat-box stat-warning">
+                <div class="stat-label">Saldo Restante</div>
+                <div class="stat-value" id="saldoRestante">USD 15,000.00</div>
+            </div>
+        </div>
+
+        <!-- Comprobantes -->
+        <div class="panel">
+            <h3>Cuotas Registradas (<span id="contadorCuotas">0</span>)</h3>
+            <div id="comprobantes"></div>
+        </div>
+    </div>
+
+    <script>
+        const DEUDA_ORIGINAL = 15000;
+
+        // Storage con fallback: si localStorage está bloqueado (preview/sandbox)
+        // usa memoria para que la app funcione igual.
+        let memoriaCuotas = [];
+        let memoriaDatos = null;
+        let storageOk = true;
+
+        try {
+            localStorage.setItem('__test__', '1');
+            localStorage.removeItem('__test__');
+        } catch (e) {
+            storageOk = false;
+        }
+
+        function cargarCuotas() {
+            if (!storageOk) return memoriaCuotas;
+            try {
+                const saved = localStorage.getItem('cuotas');
+                return saved ? JSON.parse(saved) : [];
+            } catch (e) {
+                return memoriaCuotas;
+            }
+        }
+
+        function guardarCuotas(cuotas) {
+            memoriaCuotas = cuotas;
+            if (!storageOk) return;
+            try {
+                localStorage.setItem('cuotas', JSON.stringify(cuotas));
+            } catch (e) {
+                storageOk = false;
+            }
+        }
+
+        function cargarDatos() {
+            if (!storageOk) return memoriaDatos;
+            try {
+                const saved = localStorage.getItem('datos');
+                return saved ? JSON.parse(saved) : null;
+            } catch (e) {
+                return memoriaDatos;
+            }
+        }
+
+        function guardarDatos() {
+            const datos = {
+                comprador1: document.getElementById('comprador1').value,
+                dni1: document.getElementById('dni1').value,
+                comprador2: document.getElementById('comprador2').value,
+                dni2: document.getElementById('dni2').value,
+                vehiculo: document.getElementById('vehiculo').value,
+                patente: document.getElementById('patente').value,
+                pagador2Activo: pagador2Activo,
+            };
+            memoriaDatos = datos;
+            if (!storageOk) return;
+            try {
+                localStorage.setItem('datos', JSON.stringify(datos));
+            } catch (e) {
+                storageOk = false;
+            }
+        }
+
+        let pagador2Activo = false;
+
+        function togglePagador2() {
+            const wrapper = document.getElementById('pagador2Wrapper');
+            const btn = document.getElementById('btnPagador');
+
+            pagador2Activo = !pagador2Activo;
+
+            if (pagador2Activo) {
+                wrapper.style.display = 'block';
+                btn.textContent = '− Quitar pagador';
+                btn.className = 'btn-danger';
+            } else {
+                wrapper.style.display = 'none';
+                btn.textContent = '+ Agregar pagador';
+                btn.className = 'btn-info';
+                document.getElementById('comprador2').value = '';
+                document.getElementById('dni2').value = '';
+            }
+
+            guardarDatos();
+            renderizarComprobantes();
+        }
+
+        function restaurarDatos() {
+            const datos = cargarDatos();
+            if (!datos) return;
+            Object.keys(datos).forEach(k => {
+                const el = document.getElementById(k);
+                if (el) el.value = datos[k];
+            });
+            if (datos.pagador2Activo) {
+                pagador2Activo = false;
+                togglePagador2();
+            }
+        }
+
+        function val(id, fallback) {
+            const el = document.getElementById(id);
+            const v = el ? el.value.trim() : '';
+            const texto = v === '' ? (fallback || '') : v;
+            return texto.replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[c]);
+        }
+
+        function formatearMoneda(valor) {
+            return valor.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function guardarCuota() {
+            const importe = parseFloat(document.getElementById('importe').value);
+            
+            if (!importe || importe <= 0) {
+                alert('Ingresá un importe válido');
+                return;
+            }
+
+            const cuotas = cargarCuotas();
+            const nuevaCuota = {
+                numero: cuotas.length + 1,
+                fecha: new Date().toLocaleDateString('es-AR'),
+                monto: importe,
+                timestamp: new Date().getTime(),
+            };
+
+            cuotas.push(nuevaCuota);
+            guardarCuotas(cuotas);
+            document.getElementById('importe').value = '';
+            renderizarComprobantes();
+        }
+
+        function eliminarCuota(index) {
+            if (confirm('¿Estás seguro de que querés eliminar esta cuota?')) {
+                const cuotas = cargarCuotas();
+                cuotas.splice(index, 1);
+                // Recalcular números de cuota
+                cuotas.forEach((c, i) => c.numero = i + 1);
+                guardarCuotas(cuotas);
+                renderizarComprobantes();
+            }
+        }
+
+        function descargarPDF(numeroCuota) {
+            const elemento = document.getElementById(`comprobante-${numeroCuota}`);
+            const options = {
+                margin: 10,
+                filename: `comprobante_cuota_${numeroCuota}.pdf`,
+                image: { type: 'png', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { orientation: 'p', unit: 'mm', format: 'a4' }
+            };
+
+            html2pdf().set(options).from(elemento).save();
+        }
+
+        function renderizarComprobantes() {
+            const cuotas = cargarCuotas();
+            const container = document.getElementById('comprobantes');
+
+            document.getElementById('contadorCuotas').textContent = cuotas.length;
+
+            if (cuotas.length === 0) {
+                container.innerHTML = '<div class="empty-state">No hay cuotas registradas aún</div>';
+                actualizarResumen(cuotas);
+                return;
+            }
+
+            const totalPagado = cuotas.reduce((sum, c) => sum + c.monto, 0);
+            const saldoRestante = DEUDA_ORIGINAL - totalPagado;
+            const porcentaje = ((totalPagado / DEUDA_ORIGINAL) * 100).toFixed(2);
+
+            let html = '';
+
+            cuotas.forEach((cuota, idx) => {
+                html += `
+                    <div id="comprobante-${cuota.numero}" class="comprobante">
+                        <div class="comprobante-header">
+                            <div>
+                                <div class="comprobante-title">COMPROBANTE DE PAGO</div>
+                                <div class="comprobante-subtitle">Venta de Vehículo</div>
+                            </div>
+                            <div class="comprobante-number">
+                                <div class="comprobante-number-value">N.° ${String(cuota.numero).padStart(4, '0')}</div>
+                                <div class="comprobante-date">${cuota.fecha}</div>
+                            </div>
+                        </div>
+
+                        <div class="comprobante-info">
+                            <div class="info-column">
+                                <div class="info-title">${pagador2Activo ? 'Pagadores' : 'Pagador'}</div>
+                                <div class="info-text">${val('comprador1', '—')}</div>
+                                <div class="info-subtext">DNI ${val('dni1', '—')}</div>
+                                ${pagador2Activo ? `
+                                <div style="margin-top: 8px; margin-bottom: 0;">
+                                    <div class="info-text">${val('comprador2', '—')}</div>
+                                    <div class="info-subtext">DNI ${val('dni2', '—')}</div>
+                                </div>` : ''}
+                            </div>
+                            <div class="info-column" style="text-align: right;">
+                                <div class="info-title">Vehículo</div>
+                                <div class="info-text">${val('vehiculo', '—')}</div>
+                                <div class="info-subtext">${val('patente', '—')}</div>
+                            </div>
+                        </div>
+
+                        <div class="section-box">
+                            <div class="section-title">Resumen de la Operación</div>
+                            
+                            <div class="row">
+                                <span class="row-label">Deuda original</span>
+                                <span class="row-value">USD ${formatearMoneda(DEUDA_ORIGINAL)}</span>
+                            </div>
+                            
+                            <div class="row">
+                                <span class="row-label">Total pagado</span>
+                                <span class="row-value">USD ${formatearMoneda(totalPagado)}</span>
+                            </div>
+                            
+                            <div class="row row-total">
+                                <span class="row-label">SALDO RESTANTE</span>
+                                <span class="row-value">USD ${formatearMoneda(saldoRestante)}</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #ecf0f1;">
+                            <div class="section-title">Progreso del Plan</div>
+                            
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${Math.min(porcentaje, 100)}%"></div>
+                            </div>
+                            
+                            <div class="progress-info">
+                                <span>${porcentaje}%</span>
+                                <span>USD ${formatearMoneda(totalPagado)} de USD ${formatearMoneda(DEUDA_ORIGINAL)}</span>
+                            </div>
+                        </div>
+
+                        <div class="pago-box">
+                            <div class="section-title">Pago Recibido en Esta Cuota</div>
+                            <div class="pago-amount">USD ${formatearMoneda(cuota.monto)}</div>
+                            <div class="pago-method">Efectivo</div>
+                        </div>
+
+                        <div class="comprobante-actions">
+                            <button class="btn-info" onclick="descargarPDF(${cuota.numero})">Descargar PDF</button>
+                            <button class="btn-danger" onclick="eliminarCuota(${idx})">Eliminar</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            actualizarResumen(cuotas);
+        }
+
+        function actualizarResumen(cuotas) {
+            const totalPagado = cuotas.reduce((sum, c) => sum + c.monto, 0);
+            const saldoRestante = DEUDA_ORIGINAL - totalPagado;
+
+            document.getElementById('totalPagado').textContent = `USD ${formatearMoneda(totalPagado)}`;
+            document.getElementById('saldoRestante').textContent = `USD ${formatearMoneda(saldoRestante)}`;
+        }
+
+        // Guardar datos del comprador/vehículo al editarlos
+        ['comprador1','dni1','comprador2','dni2','vehiculo','patente'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                guardarDatos();
+                renderizarComprobantes();
+            });
+        });
+
+        // Tecla Enter en input de importe
+        document.getElementById('importe').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') guardarCuota();
+        });
+
+        // Init
+        restaurarDatos();
+        renderizarComprobantes();
+        if (!storageOk) {
+            const aviso = document.createElement('div');
+            aviso.style.cssText = 'background:#fff3cd;border-left:4px solid #f39c12;padding:12px;border-radius:4px;margin-bottom:15px;font-size:13px;color:#856404;';
+            aviso.textContent = 'Aviso: el guardado permanente no está disponible en esta vista. Los datos se pierden al recargar. Descargá el archivo y abrilo en Safari/Chrome para que se guarde.';
+            document.querySelector('.container').insertBefore(aviso, document.querySelector('.panel'));
+        }
+    </script>
+</body>
+</html>
