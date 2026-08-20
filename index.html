@@ -403,13 +403,11 @@
                 display: none !important;
             }
 
-            /* Fuerza los colores de fondo en la impresión */
-            .comprobante.imprimiendo .section-box,
-            .comprobante.imprimiendo .pago-box,
-            .comprobante.imprimiendo .progress-bar,
-            .comprobante.imprimiendo .progress-fill {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+            /* Fuerza los colores de fondo en la impresión (Safari los descarta por defecto) */
+            .comprobante.imprimiendo,
+            .comprobante.imprimiendo * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
         }
 
@@ -661,6 +659,24 @@
             </div>
         </div>
 
+        <!-- Respaldo -->
+        <div class="panel">
+            <h3>Respaldo de Datos</h3>
+            <p style="font-size: 12px; color: #4a5c6a; margin-bottom: 12px; line-height: 1.5;">
+                Safari puede borrar los datos del navegador tras 7 días sin uso. Descargá un respaldo a Archivos/iCloud y cargalo si eso pasa.
+            </p>
+            <div class="btn-group" style="margin-bottom: 12px;">
+                <button class="btn-info" style="flex: 1;" onclick="exportarBackup()">Descargar respaldo</button>
+                <button class="btn-info" style="flex: 1;" onclick="document.getElementById('archivoBackup').click()">Cargar respaldo</button>
+            </div>
+            <input type="file" id="archivoBackup" accept="application/json,.json" style="display:none" onchange="importarBackup(this.files[0])">
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #2c3e50; cursor: pointer;">
+                <input type="checkbox" id="autoExport" onchange="toggleAutoExport()" style="width: 16px; height: 16px;">
+                Descargar respaldo automáticamente al generar cada cuota
+            </label>
+            <div id="backupStatus" style="font-size: 12px; color: #1e7e4f; margin-top: 8px; min-height: 16px;"></div>
+        </div>
+
         <!-- Comprobantes -->
         <div class="panel">
             <h3>Comprobantes</h3>
@@ -789,6 +805,128 @@
             })[c]);
         }
 
+        // ---- Respaldo JSON ----
+        const BACKUP_VERSION = 1;
+
+        function mostrarStatus(msg, esError) {
+            const el = document.getElementById('backupStatus');
+            el.textContent = msg;
+            el.style.color = esError ? '#c0392b' : '#1e7e4f';
+            if (msg) setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 5000);
+        }
+
+        function armarBackup() {
+            return {
+                version: BACKUP_VERSION,
+                app: 'comprobantes-pago',
+                exportadoEl: new Date().toISOString(),
+                datos: cargarDatos() || {},
+                cuotas: cargarCuotas(),
+            };
+        }
+
+        function exportarBackup(silencioso) {
+            try {
+                const backup = armarBackup();
+
+                if (!silencioso && backup.cuotas.length === 0) {
+                    if (!confirm('No hay cuotas registradas todavía. ¿Descargar el respaldo igual?')) return;
+                }
+
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const fecha = new Date().toISOString().slice(0, 10);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `comprobantes-respaldo-${fecha}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                mostrarStatus('Respaldo descargado. Guardalo en Archivos/iCloud.');
+            } catch (e) {
+                mostrarStatus('No se pudo generar el respaldo: ' + e.message, true);
+            }
+        }
+
+        function importarBackup(file) {
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const backup = JSON.parse(e.target.result);
+
+                    if (backup.app !== 'comprobantes-pago' || !Array.isArray(backup.cuotas)) {
+                        mostrarStatus('El archivo no es un respaldo válido de esta app.', true);
+                        return;
+                    }
+
+                    const cant = backup.cuotas.length;
+                    if (!confirm(`Este respaldo contiene ${cant} cuota(s). Reemplazará los datos actuales. ¿Continuar?`)) {
+                        document.getElementById('archivoBackup').value = '';
+                        return;
+                    }
+
+                    // Restaurar cuotas
+                    guardarCuotas(backup.cuotas);
+
+                    // Restaurar datos del vehículo/pagadores
+                    if (backup.datos) {
+                        memoriaDatos = backup.datos;
+                        if (storageOk) {
+                            try { localStorage.setItem('datos', JSON.stringify(backup.datos)); } catch (e) {}
+                        }
+                        // Reflejar en los inputs
+                        Object.keys(backup.datos).forEach(k => {
+                            const el = document.getElementById(k);
+                            if (el && k !== 'pagador2Activo') el.value = backup.datos[k];
+                        });
+                        // Estado del pagador 2
+                        const wrapper = document.getElementById('pagador2Wrapper');
+                        const btn = document.getElementById('btnPagador');
+                        pagador2Activo = !!backup.datos.pagador2Activo;
+                        if (pagador2Activo) {
+                            wrapper.style.display = 'block';
+                            btn.textContent = '− Quitar pagador';
+                            btn.className = 'btn-danger';
+                        } else {
+                            wrapper.style.display = 'none';
+                            btn.textContent = '+ Agregar pagador';
+                            btn.className = 'btn-info';
+                        }
+                    }
+
+                    renderizarComprobantes();
+                    mostrarStatus(`Respaldo cargado: ${cant} cuota(s) restauradas.`);
+                } catch (err) {
+                    mostrarStatus('Error al leer el archivo: ' + err.message, true);
+                }
+                document.getElementById('archivoBackup').value = '';
+            };
+            reader.onerror = () => {
+                mostrarStatus('No se pudo leer el archivo.', true);
+                document.getElementById('archivoBackup').value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function autoExportActivo() {
+            if (!storageOk) return document.getElementById('autoExport').checked;
+            try { return localStorage.getItem('autoExport') === '1'; } catch (e) { return false; }
+        }
+
+        function toggleAutoExport() {
+            const activo = document.getElementById('autoExport').checked;
+            if (storageOk) {
+                try { localStorage.setItem('autoExport', activo ? '1' : '0'); } catch (e) {}
+            }
+            mostrarStatus(activo
+                ? 'Auto-respaldo activado. Se descargará un JSON al generar cada cuota.'
+                : 'Auto-respaldo desactivado.');
+        }
+
         function guardarCuota() {
             const importe = parseFloat(document.getElementById('importe').value);
 
@@ -827,6 +965,11 @@
             document.getElementById('fechaCuota').value = '';
             document.getElementById('notaCuota').value = '';
             renderizarComprobantes();
+
+            // Auto-respaldo dentro del mismo gesto del usuario (requisito de iOS)
+            if (autoExportActivo()) {
+                exportarBackup(true);
+            }
         }
 
         function eliminarCuota(index) {
@@ -886,7 +1029,7 @@
                         <td class="num">${formatearMoneda(saldo)}</td>
                         <td><button class="btn-mini" onclick="descargarPDF(${c.numero})">PDF</button></td>
                     </tr>
-                    ${c.nota ? `<tr><td></td><td colspan="5" style="font-size:11px;color:#7f8c8d;padding-top:0;">${esc(c.nota)}</td></tr>` : ''}
+                    ${c.nota ? `<tr><td></td><td colspan="5" style="font-size:11px;color:#4a5c6a;padding-top:0;">${esc(c.nota)}</td></tr>` : ''}
                 `;
             }).join('');
 
@@ -1028,6 +1171,7 @@
 
         // Init
         restaurarDatos();
+        document.getElementById('autoExport').checked = autoExportActivo();
         renderizarComprobantes();
         if (!storageOk) {
             const aviso = document.createElement('div');
